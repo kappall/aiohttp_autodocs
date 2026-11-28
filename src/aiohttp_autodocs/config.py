@@ -24,6 +24,7 @@ class OpenAPIConfig:
                     "bearerFormat": "JWT",
                 }
             },
+            global_security=["BearerAuth"],
             tags=[
                 {"name": "Alarms", "description": "Alarm management"},
             ],
@@ -45,6 +46,9 @@ class OpenAPIConfig:
     servers: list[dict[str, Any]] = field(default_factory=list)
     tags: list[dict[str, Any]] = field(default_factory=list)
     security_schemes: dict[str, Any] = field(default_factory=dict)
+    global_security: list[str | dict[str, Any]] = field(default_factory=list)
+    """Top-level security requirements applied to all operations by default."""
+
     docs_path: str = "/docs"
     spec_path: str = "/openapi.json"
     enabled: bool = True

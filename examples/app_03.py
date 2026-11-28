@@ -1,6 +1,7 @@
 from aiohttp import web
 from pydantic import BaseModel, Field
-from aiohttp_autodocs import OpenAPIConfig, build_openapi, docs
+
+from aiohttp_autodocs import OpenAPIConfig, PathParam, QueryParam, build_openapi, docs
 
 
 class ItemCreate(BaseModel):
@@ -33,9 +34,13 @@ routes = web.RouteTableDef()
     description="Retrieve a paginated and filtered list of items in the catalog.",
     tags=["Items"],
     query_params=[
-        ("category", "string", "Filter items by category", False),
-        ("limit", "integer", "Maximum number of items to return", False),
-        ("in_stock_only", "boolean", "Only return items currently in stock", False),
+        QueryParam("category", description="Filter items by category"),
+        QueryParam("limit", openapi_type="integer", description="Maximum number of items to return"),
+        QueryParam(
+            "in_stock_only",
+            openapi_type="boolean",
+            description="Only return items currently in stock",
+        ),
     ],
     response=ItemOut,
     response_list=True,
@@ -78,7 +83,7 @@ async def create_item(request: web.Request) -> web.Response:
     description="Fetch full details for a single item by its ID.",
     tags=["Items"],
     path_params=[
-        ("item_id", "integer", "The unique integer ID of the item"),
+        PathParam("item_id", openapi_type="integer", description="The unique integer ID of the item"),
     ],
     responses={
         200: ItemOut,

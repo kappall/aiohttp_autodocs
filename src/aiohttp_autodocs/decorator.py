@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, TypeVar
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -12,6 +13,25 @@ F = TypeVar("F", bound=Callable[..., Any])
 #: Attribute name used to store metadata on the handler function.
 #: Prefixed with the package name to avoid collisions with other libraries.
 OPENAPI_META_ATTR = "__aiohttp_autodocs__"
+
+
+@dataclass(frozen=True)
+class QueryParam:
+    """Typed declaration for an OpenAPI query parameter."""
+
+    name: str
+    openapi_type: str = "string"
+    description: str = ""
+    required: bool = False
+
+
+@dataclass(frozen=True)
+class PathParam:
+    """Typed declaration for an OpenAPI path parameter."""
+
+    name: str
+    openapi_type: str = "string"
+    description: str = ""
 
 
 def docs(
@@ -23,8 +43,8 @@ def docs(
     response: type | dict[str, Any] | None = None,
     response_list: bool = False,
     responses: dict[int, type | dict[str, Any] | None] | None = None,
-    query_params: list[tuple[str | bool, ...]] | None = None,
-    path_params: list[tuple[str, ...]] | None = None,
+    query_params: list[QueryParam] | None = None,
+    path_params: list[PathParam] | None = None,
     security: list[str | dict[str, Any]] | None = None,
     deprecated: bool = False,
     include_in_schema: bool = True,
@@ -79,21 +99,23 @@ def docs(
         integers; values are Pydantic model classes, raw dicts, or ``None``
         (for responses with no body).  Takes precedence over ``response``.
     query_params:
-        List of tuples describing query parameters::
+        List of :class:`QueryParam` objects describing query parameters::
 
             query_params=[
-                ("severity", "string",  "Filter by severity", False),
-                ("limit",    "integer", "Max results",        False),
+                QueryParam("severity", description="Filter by severity"),
+                QueryParam("limit", openapi_type="integer", description="Max results"),
+            ]
+    path_params:
+        Explicit :class:`PathParam` declarations::
+
+            path_params=[
+                PathParam(
+                    "alarm_id",
+                    openapi_type="integer",
+                    description="The alarm's primary key",
+                ),
             ]
 
-        Each tuple: ``(name, openapi_type, description, required)``.
-        ``description`` and ``required`` are optional (default ``""`` / ``False``).
-    path_params:
-        Explicit path parameter declarations::
-
-            path_params=[("alarm_id", "integer", "The alarm's primary key")]
-
-        Each tuple: ``(name, openapi_type, description)``.
         If omitted, path params are auto-detected from the route path pattern
         (``{param_name}``) and typed as ``string``.
     security:
@@ -102,6 +124,9 @@ def docs(
         :attr:`OpenAPIConfig.security_schemes`::
 
             security=["BearerAuth"]
+
+        Pass ``security=[]`` to override :attr:`OpenAPIConfig.global_security`
+        and mark an operation as public.
     deprecated:
         When ``True``, marks the operation as deprecated in the spec.
     include_in_schema:
@@ -111,6 +136,23 @@ def docs(
         Explicit ``operationId`` string.  Auto-generated from method + path
         if not provided (e.g. ``getApiV1AlarmsAlarmId``).
     """
+    validated_query_params: list[QueryParam] = []
+    if query_params:
+        for qp in query_params:
+            if not isinstance(qp, QueryParam):
+                raise TypeError(
+                    f"query_params items must be QueryParam instances, got {type(qp).__name__}."
+                )
+            validated_query_params.append(qp)
+
+    validated_path_params: list[PathParam] = []
+    if path_params:
+        for pp in path_params:
+            if not isinstance(pp, PathParam):
+                raise TypeError(
+                    f"path_params items must be PathParam instances, got {type(pp).__name__}."
+                )
+            validated_path_params.append(pp)
 
     def decorator(func: F) -> F:
         setattr(func, OPENAPI_META_ATTR, {
@@ -121,8 +163,8 @@ def docs(
             "response": response,
             "response_list": response_list,
             "responses": dict(responses) if responses else {},
-            "query_params": list(query_params) if query_params else [],
-            "path_params": list(path_params) if path_params else [],
+            "query_params": validated_query_params,
+            "path_params": validated_path_params,
             "security": list(security) if security is not None else None,
             "deprecated": deprecated,
             "include_in_schema": include_in_schema,

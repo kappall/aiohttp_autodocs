@@ -9,7 +9,7 @@ from typing import Any
 from aiohttp import web
 
 from .config import OpenAPIConfig
-from .decorator import OPENAPI_META_ATTR
+from .decorator import OPENAPI_META_ATTR, PathParam
 from .schema import extract_schema
 
 logger = logging.getLogger(__name__)
@@ -60,6 +60,8 @@ def build_spec(config: OpenAPIConfig, route_tables: list[web.RouteTableDef]) -> 
         spec["servers"] = config.servers
     if config.tags:
         spec["tags"] = config.tags
+    if config.global_security:
+        spec["security"] = _format_security(config.global_security)
 
     components: dict[str, Any] = {}
     if config.security_schemes:
@@ -126,9 +128,7 @@ def _build_operation(
     op["operationId"] = meta.get("operation_id") or _make_operation_id(method, path)
 
     if meta.get("security") is not None:
-        op["security"] = [
-            {s: []} if isinstance(s, str) else s for s in meta["security"]
-        ]
+        op["security"] = _format_security(meta["security"])
 
     parameters = _build_parameters(meta, path)
     if parameters:
@@ -147,39 +147,43 @@ def _build_operation(
     return op
 
 
+def _format_security(security: list[str | dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{s: []} if isinstance(s, str) else s for s in security]
+
+
 def _build_parameters(meta: dict[str, Any], path: str) -> list[dict[str, Any]]:
     parameters: list[dict[str, Any]] = []
-    declared = {p[0]: p for p in meta.get("path_params", [])}
+    declared: dict[str, PathParam] = {p.name: p for p in meta.get("path_params", [])}
 
     for param_name in _PATH_PARAM_RE.findall(path):
         if param_name in declared:
             decl = declared[param_name]
             entry: dict[str, Any] = {
-                "name": decl[0],
+                "name": decl.name,
                 "in": "path",
                 "required": True,
-                "schema": {"type": decl[1] if len(decl) > 1 else "string"},
+                "schema": {"type": decl.openapi_type},
             }
-            if len(decl) > 2 and decl[2]:
-                entry["description"] = decl[2]
+            if decl.description:
+                entry["description"] = decl.description
         else:
             entry = {
                 "name": param_name,
                 "in": "path",
                 "required": True,
-                "schema": {"type": "string"}
+                "schema": {"type": "string"},
             }
         parameters.append(entry)
 
     for qp in meta.get("query_params", []):
         qp_entry: dict[str, Any] = {
-            "name": qp[0],
+            "name": qp.name,
             "in": "query",
-            "required": bool(qp[3]) if len(qp) > 3 else False,
-            "schema": {"type": qp[1] if len(qp) > 1 else "string"},
+            "required": qp.required,
+            "schema": {"type": qp.openapi_type},
         }
-        if len(qp) > 2 and qp[2]:
-            qp_entry["description"] = qp[2]
+        if qp.description:
+            qp_entry["description"] = qp.description
         parameters.append(qp_entry)
 
     return parameters

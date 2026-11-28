@@ -4,7 +4,7 @@ import importlib.metadata
 
 from ._builder import build_openapi
 from .config import OpenAPIConfig
-from .decorator import docs
+from .decorator import PathParam, QueryParam, docs
 
-__all__ = ["docs", "build_openapi", "OpenAPIConfig"]
+__all__ = ["docs", "build_openapi", "OpenAPIConfig", "QueryParam", "PathParam"]
 __version__ = importlib.metadata.version("aiohttp-autodocs")

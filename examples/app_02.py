@@ -1,6 +1,7 @@
 from aiohttp import web
 from pydantic import BaseModel, Field
-from aiohttp_autodocs import OpenAPIConfig, build_openapi, docs
+
+from aiohttp_autodocs import OpenAPIConfig, PathParam, QueryParam, build_openapi, docs
 
 
 class UserCreate(BaseModel):
@@ -27,7 +28,7 @@ routes = web.RouteTableDef()
     summary="List all users",
     tags=["Users"],
     query_params=[
-        ("limit", "integer", "Max number of users to return", False),
+        QueryParam("limit", openapi_type="integer", description="Max number of users to return"),
     ],
     response=UserOut,
     response_list=True,
@@ -59,7 +60,7 @@ async def create_user(request: web.Request) -> web.Response:
 @docs(
     summary="Get user by ID",
     tags=["Users"],
-    path_params=[("user_id", "integer", "The unique user ID")],
+    path_params=[PathParam("user_id", openapi_type="integer", description="The unique user ID")],
     responses={
         200: UserOut,
         404: None,

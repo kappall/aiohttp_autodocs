@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aiohttp-autodocs"
-version = "0.1.8"
+version = "0.2.0"
 description = "Auto-discovering OpenAPI documentation for aiohttp."
 readme = "README.md"
 license = { text = "MIT" }
@@ -59,6 +59,7 @@ include = [
     "src/",
     "README.md",
     "LICENSE",
+    "CHANGELOG.md",
     "pyproject.toml",
 ]
 
